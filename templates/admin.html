@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Eco Cycle Tech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+</head>
+<body>
+
+  <!-- ── Navbar ─────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="logo-icon">♻️</div>
+      Eco Cycle Tech
+    </div>
+    <div class="navbar-links">
+      <a href="{{ url_for('index') }}">Submit Request</a>
+      <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+    </div>
+  </nav>
+
+  <div class="container-wide" style="padding-top: 2rem;">
+
+    <!-- ── Page Header ──────────────────────────────────────────── -->
+    <div class="admin-header">
+      <h1>🗂 Admin Dashboard</h1>
+      <a href="{{ url_for('index') }}" class="btn-outline">+ New Request</a>
+    </div>
+    <p style="color: var(--text-light); margin-bottom: 0;">Manage and track all e-waste pickup requests.</p>
+
+    <!-- ── Flash Messages ───────────────────────────────────────── -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-messages" style="margin-top:1rem;">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">
+              {% if category == 'success' %}✅{% else %}⚠️{% endif %}
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- ── Stats Bar ────────────────────────────────────────────── -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-num">{{ requests | length }}</div>
+        <div class="stat-label">Total Requests</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ requests | selectattr('status', 'equalto', 'Pending')   | list | length }}</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ requests | selectattr('status', 'equalto', 'Collected') | list | length }}</div>
+        <div class="stat-label">Collected</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ requests | selectattr('status', 'equalto', 'Recycled')  | list | length }}</div>
+        <div class="stat-label">Recycled</div>
+      </div>
+    </div>
+
+    <!-- ── Requests Table ───────────────────────────────────────── -->
+    <div class="table-wrapper">
+      {% if requests %}
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Image</th>
+            <th>Name</th>
+            <th>Contact</th>
+            <th>Waste Type</th>
+            <th>Description</th>
+            <th>Address</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requests %}
+          <tr>
+            <!-- ID -->
+            <td><strong>#{{ req.id }}</strong></td>
+
+            <!-- Image Thumbnail (NEW) -->
+            <td class="thumb-cell">
+              {% if req.image_path %}
+                <!--
+                  Clicking the thumbnail opens the lightbox modal.
+                  url_for ensures the correct static path is used.
+                -->
+                <img
+                  class="waste-thumb"
+                  src="{{ url_for('static', filename=req.image_path) }}"
+                  alt="E-waste image for request #{{ req.id }}"
+                  title="Click to enlarge"
+                />
+              {% else %}
+                <div class="no-image" title="No image uploaded">🖼</div>
+              {% endif %}
+            </td>
+
+            <!-- Name -->
+            <td>{{ req.name }}</td>
+
+            <!-- Contact -->
+            <td>
+              <div>{{ req.email }}</div>
+              <div style="color:var(--text-light); font-size:0.8rem;">{{ req.phone }}</div>
+            </td>
+
+            <!-- Waste Type -->
+            <td>{{ req.waste_type }}</td>
+
+            <!-- Description (NEW) -->
+            <td class="desc-cell" title="{{ req.description or '' }}">
+              {{ req.description if req.description else '—' }}
+            </td>
+
+            <!-- Address -->
+            <td style="max-width:160px; font-size:0.85rem;">{{ req.address }}</td>
+
+            <!-- Status Badge -->
+            <td>
+              <span class="badge badge-{{ req.status | lower }}">
+                {{ req.status }}
+              </span>
+            </td>
+
+            <!-- Date -->
+            <td style="white-space:nowrap; font-size:0.82rem; color:var(--text-light);">
+              {{ req.created_at.strftime('%d %b %Y') if req.created_at else '—' }}
+            </td>
+
+            <!-- Status Update Form -->
+            <td>
+              <form
+                action="{{ url_for('update_status', request_id=req.id) }}"
+                method="POST"
+                class="status-form"
+              >
+                <select name="status">
+                  <option value="Pending"   {% if req.status == 'Pending'   %}selected{% endif %}>Pending</option>
+                  <option value="Collected" {% if req.status == 'Collected' %}selected{% endif %}>Collected</option>
+                  <option value="Recycled"  {% if req.status == 'Recycled'  %}selected{% endif %}>Recycled</option>
+                </select>
+                <button type="submit" class="btn-update">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% else %}
+      <!-- Empty state -->
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <p>No pickup requests yet. <a href="{{ url_for('index') }}">Submit the first one!</a></p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div><!-- /.container-wide -->
+
+  <!-- ── Image Modal (Lightbox) ─────────────────────────────────── -->
+  <div class="modal-overlay" id="img-modal">
+    <div class="modal-box" style="position:relative;">
+      <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
+      <img id="modal-img" src="" alt="E-waste image full view" />
+    </div>
+  </div>
+
+  <!-- ── Footer ─────────────────────────────────────────────────── -->
+  <footer class="footer">
+    <p>© 2025 Eco Cycle Tech &nbsp;·&nbsp; Admin Panel</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>
